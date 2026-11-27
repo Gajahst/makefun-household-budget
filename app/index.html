@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearthbook · household budget</title>
+<meta name="description" content="Hearthbook: plan the month, track spending, schedule bills, save for goals and pay off debt as a household.">
+<meta name="theme-color" content="#1f4a3d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f4a3d'/%3E%3Cpath d='M8 17l8-7 8 7v8H8z' fill='%23d38b24'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="#/overview" aria-label="Hearthbook home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#f6f1e7"/><path d="M7 17.5 16 9.5l9 8V25H7z" fill="#d38b24"/><rect x="13.5" y="18" width="5" height="7" rx="1" fill="#1f4a3d"/></svg>
+      Hearthbook
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#/overview" data-route="overview">Overview</a>
+      <a href="#/budget" data-route="budget">Budget</a>
+      <a href="#/spending" data-route="spending">Spending</a>
+      <a href="#/bills" data-route="bills">Bills</a>
+      <a href="#/goals" data-route="goals">Goals</a>
+      <a href="#/debt" data-route="debt">Debt plan</a>
+      <a href="#/guides" data-route="guides">Guides</a>
+    </nav>
+    <span class="household">The Marlow household · <span id="month-label">November 2026</span></span>
+  </div>
+</header>
+<main id="app" tabindex="-1"><p>Loading your budget…</p></main>
+<footer>
+  <span>Hearthbook keeps your figures in this browser only. Nothing is sent anywhere.</span>
+  <button class="btn ghost small" id="reset" type="button">Restore example household</button>
+</footer>
+</body>
+</html>
