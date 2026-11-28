@@ -1,7 +1,23 @@
-// Overview: the month at a glance, with income, spending, what is left, bills due soon and goals.
-import { state, incomeTotal, spentTotal, spentByCategory, plannedTotal, todayInMonth } from '../store.js';
-import { money, money0, pct, monthName, daysInMonth, esc } from '../format.js';
+// Overview: the month at a glance, with the month's pace, this week's money to-do, spending, cash flow and goals.
+import { state, save, incomeTotal, spentTotal, spentByCategory, plannedTotal, todayInMonth } from '../store.js';
+import { money0, pct, monthName, daysInMonth, esc, toast } from '../format.js';
 import { donut, cashflowBars } from '../charts.js';
+import { weeklyTasks, isDone, setDone } from '../weekly-todo.js';
+
+// The month's pace: how much of the month has gone against how much of the plan is spent.
+function paceStrip(today, days, spentShare) {
+  const dayShare = today / days;
+  const ahead = spentShare - dayShare;
+  const verdict = ahead > 0.05 ? `spending ahead of the calendar by ${pct(ahead)}` : 'on pace with the calendar';
+  return `
+  <div class="pace" role="img" aria-label="Day ${today} of ${days}, ${pct(spentShare)} of plan spent">
+    <div class="pace-track">
+      <span class="pace-spent" style="width:${Math.min(spentShare, 1) * 100}%"></span>
+      <span class="pace-today" style="left:${dayShare * 100}%"><b>Day ${today}</b></span>
+    </div>
+    <p><b>${pct(spentShare)}</b> of the plan spent by day ${today} of ${days}: ${verdict}.</p>
+  </div>`;
+}
 
 export function render() {
   const income = incomeTotal();
@@ -17,14 +33,16 @@ export function render() {
 
   const segs = state.categories.map((c) => ({ label: c.name, value: byCat[c.id] || 0, color: c.color }))
     .filter((s) => s.value > 0).sort((a, b) => b.value - a.value);
-  const top = segs.slice(0, 8);
+  const top = segs.slice(0, 6);
+  const rest = segs.slice(6).reduce((a, s) => a + s.value, 0);
 
   const watch = state.categories.map((c) => ({ c, spent: byCat[c.id] || 0 }))
     .filter((x) => x.c.planned > 0 && x.c.group !== 'save' && !x.c.fixed)
     .map((x) => ({ ...x, ratio: x.spent / x.c.planned }))
     .sort((a, b) => b.ratio - a.ratio).slice(0, 4);
 
-  const upcoming = state.bills.filter((b) => !b.paid).sort((a, b) => a.day - b.day).slice(0, 5);
+  const tasks = weeklyTasks();
+  const doneCount = tasks.filter((t) => isDone(t.id)).length;
   const flowRows = [...state.history.slice(-5), { month: state.month, income, spent }]
     .map((r) => ({ label: monthName(r.month, true), income: r.income, spent: r.spent }));
 
@@ -32,7 +50,7 @@ export function render() {
   <div class="page-head">
     <div><h1>${monthName(state.month)} at a glance</h1>
     <p>${esc(state.household.name)} · ${esc(state.household.members)}</p></div>
-    <a class="btn" href="#/spending">+ Add a purchase</a>
+    ${paceStrip(today, days, spent / planned)}
   </div>
 
   <section class="grid g4 kpis">
@@ -41,28 +59,27 @@ export function render() {
     <div class="card kpi"><div class="label">Spent so far</div><div class="value num">${money0(spent)}</div>
       <div class="sub">${pct(spent / planned)} of the ${money0(planned)} plan</div></div>
     <div class="card kpi"><div class="label">Left this month</div><div class="value num ${left < 0 ? 'neg' : 'pos'}">${money0(left)}</div>
-      <div class="sub">${daysLeft} days to go · about ${money0(Math.max(left, 0) / Math.max(daysLeft, 1))} a day</div></div>
+      <div class="sub">${daysLeft} days left · ${money0(Math.max(left, 0) / Math.max(daysLeft, 1))} a day</div></div>
     <div class="card kpi"><div class="label">Saved + debt paid</div><div class="value num">${money0(saved + debtPaid)}</div>
       <div class="sub">${money0(saved)} saved · ${money0(debtPaid)} to debt</div></div>
   </section>
 
-  <section class="grid g2" style="margin-top:16px">
+  <section class="grid cover-row" style="margin-top:14px">
     <div class="card">
       <h2>Where the money went</h2>
-      <div class="grid" style="grid-template-columns:minmax(150px,220px) 1fr;align-items:center">
+      <div class="donut-wrap">
         <div class="chart">${donut(segs, money0(spent), 'spent in ' + monthName(state.month, true))}</div>
-        <div class="legend">${top.map((s) => `<span><i class="dot" style="background:${s.color}"></i>${esc(s.label)} <b class="num">${money0(s.value)}</b></span>`).join('')}</div>
+        <div class="legend one">${top.map((s) => `<span><i class="dot" style="background:${s.color}"></i>${esc(s.label)} <b class="num">${money0(s.value)}</b></span>`).join('')}
+          ${rest ? `<span><i class="dot" style="background:#c9bfa8"></i>Everything else <b class="num">${money0(rest)}</b></span>` : ''}</div>
       </div>
     </div>
-    <div class="card">
-      <h2>Bills still to pay</h2>
-      <ul class="list">${upcoming.length ? upcoming.map((b) => `
-        <li><div class="grow"><b>${esc(b.name)}</b><small>Due ${monthName(state.month, true)} ${b.day}${b.autopay ? ' · autopay' : ''}</small></div>
-        <span class="num">${money(b.amount)}</span>
-        <span class="tag ${b.day < today ? 'bad' : b.day - today <= 3 ? 'warn' : ''}">${b.day < today ? 'Overdue' : b.day === today ? 'Today' : `in ${b.day - today}d`}</span></li>`).join('') :
-        '<li>Every bill this month is paid.</li>'}
+    <div class="card todo">
+      <div class="todo-head"><h2>This week's money to-do</h2><span class="tag ${doneCount === tasks.length ? 'ok' : ''}">${doneCount} of ${tasks.length} done</span></div>
+      <ul class="list">${tasks.map((t) => `
+        <li class="${isDone(t.id) ? 'done' : ''}"><label class="tick"><input type="checkbox" data-task="${t.id}" ${isDone(t.id) ? 'checked' : ''}>
+          <span class="grow"><span class="kind k-${t.kind.toLowerCase()}">${t.kind}</span> <b>${esc(t.text)}</b><small>${esc(t.detail)}</small></span></label>
+          <a class="go" href="${t.href}" aria-label="Open ${t.kind} page">→</a></li>`).join('')}
       </ul>
-      <p style="margin-top:10px"><a href="#/bills">See the bill calendar →</a></p>
     </div>
   </section>
 
@@ -91,4 +108,12 @@ export function render() {
       <small class="num" style="color:var(--muted)">${money0(g.saved)} of ${money0(g.target)}</small></a>`).join('')}
     </div>
   </section>`;
+}
+
+export function mount(root) {
+  root.querySelectorAll('[data-task]').forEach((box) => box.addEventListener('change', () => {
+    setDone(box.dataset.task, box.checked);
+    save();
+    toast(box.checked ? 'Marked done' : 'Back on the list');
+  }));
 }
